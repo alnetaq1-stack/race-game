@@ -568,7 +568,7 @@ function update(dt){clock+=dt;skyU.t.value=clock;
  for(const c of cars){c.draft=0;for(const o of cars)if(o!==c){const g=((o.s-c.s)%LEN+LEN)%LEN;if(g>4&&g<20&&abs(o.d-c.d)<1.9&&c.v>35)c.draft=1}
   const b=c.human>=0?brother(c):0;c.near=b&&hypot(b.x-c.x,b.z-c.z)<13&&c.v>20?1:0;
   const lp=floor(c.prog/LEN);if(lp>c.lap){c.lap=min(lp,LAPS);if(lp<LAPS)onLap(c)}
-  if(!c.own){if(!c.fin&&c.net?.fin>0){c.fin=c.net.fin;c.lap=LAPS;onFin(c)}}else if(!c.fin&&c.prog>=LAPS*LEN){c.fin=time-(c.prog-LAPS*LEN)/max(20,c.v);c.lap=LAPS;onFin(c)}
+  if(!c.own){if(!c.fin&&c.net?.fin>0){c.fin=c.net.fin;c.lap=LAPS;onFin(c)}}else if(!c.fin&&c.prog>=LAPS*LEN){c.fin=max(.01,Math.round((time-(c.prog-LAPS*LEN)/max(20,c.v))*100)/100);c.lap=LAPS;onFin(c)}
   if(c.human>=0&&!c.fin){LET.forEach((_,i)=>{const l=letters[i];c.lt[i]=max(0,c.lt[i]-dt);if(!c.lt[i]&&!c.let[i]&&!(c.gold>0)&&abs(c.s-l.s)<2.6&&abs(c.d-l.d)<2.7){c.let[i]=1;snd.get(i);msg(c,`حرف «${LET[i]}»`,1);for(let q=0;q<20;q++)puff(l.g.position.x,l.y,l.g.position.z,(random()-.5)*12+sin(c.h)*c.v*.6,(random()-.3)*9,(random()-.5)*12+cos(c.h)*c.v*.6,.3,.7,fwC[1],{gr:0,add:1,a:1});
      if(c.let.every(Boolean)){c.gold=9;c.boost=1;snd.gold();msg(c,'هيبة الفرج!',6);say(`${SHORT[c.cf.o]} جمع حروف «الفرج» وصارت سيارته ذهب!`);c.goldR=1}}});
    if(c.goldR&&!(c.gold>0)){c.goldR=0;c.let=[0,0,0,0,0];c.lt=c.lt.map(()=>3)}
@@ -577,8 +577,8 @@ function update(dt){clock+=dt;skyU.t.value=clock;
  order=[...cars].sort((a,b)=>(a.fin&&b.fin)?a.fin-b.fin:a.fin?-1:b.fin?1:b.prog-a.prog);order.forEach((c,i)=>c.pos=i+1);
  if(state=='race'){for(const c of humans)if(c.pos!==c.lastPos&&time>3&&!c.fin){const o=cars.find(o=>o.pos==c.lastPos);if(c.pos<c.lastPos){if(c.pos==1){msg(c,`${SHORT[c.cf.o]} تصدّر!`,3);say(`${FULL[c.cf.o]} في الصدارة!`)}else if(o)say(`${c.cf.n} تجاوزت ${o.cf.n}`)}else if(o)say(`${order[c.pos-2].cf.n} سبقت، شد حيلك يا ${SHORT[c.cf.o]}`);c.lastPos=c.pos}
   idT-=dt;if(idT<0&&sayT<=0){idT=8+random()*5;say(pickR(IDLE))}
-  if(humans.every(c=>c.fin)||(humans.some(c=>c.fin)&&time>max(...humans.map(c=>c.fin))+25)){resT+=dt;if(resT>2.2)results()}}
- if(net){if(winT>0&&!winner&&(winT-=dt)<=0){declare([...cars].filter(c=>c.fin&&isPl(c)).sort((a,b)=>a.fin-b.fin)[0]);const m=humans[0];if(m.fin)finMsg(m)}if(state=='done'&&(rowT-=dt)<0){rowT=.6;showRows()}netSend(dt)}
+  if(humans.every(c=>c.fin)||(humans.some(c=>c.fin)&&time>max(...humans.map(c=>c.fin))+25)){resT+=dt;if(resT>2.2&&(winner||resT>9))results()}}
+ if(net){if(winT>0&&!winner&&((winT-=dt)<=0||netSettled())){declare([...cars].filter(c=>c.fin&&isPl(c)).sort((a,b)=>a.fin-b.fin)[0]);const m=humans[0];if(m.fin)finMsg(m)}if(state=='done'&&(rowT-=dt)<0){rowT=.6;showRows()}netSend(dt)}
  sayT-=dt;if(sayT<=0)$('say').classList.remove('on');hv.forEach(h=>{h.mt-=dt;if(h.mt<=0)h.msg.classList.remove('on')});
  if(!go)tod=0;else{const l=max(0,lead/LEN);tod=l<.7?0:l<1.1?(l-.7)/.4:l<1.75?1:l<2.2?1+(l-1.75)/.45:2;if(state=='done')tod=todEnd}
  if(state=='done'){todEnd=max(1,todEnd-dt*.25)} // نرجّع الليل عشان الألعاب النارية
@@ -588,12 +588,12 @@ function update(dt){clock+=dt;skyU.t.value=clock;
  humans.forEach((c,i)=>snd.engine(i,max(0,c.v),c.bOn||c.kick>0?1:0,c.drift?1:0,state!='done'))}
 let todEnd=2;
 const isPl=c=>net?!!c.peer:c.human>=0,multi=()=>net||humans.length>1; // بين لاعبين: الفائز هو الأول منهم، مو سيارات الكمبيوتر
-function onFin(c){if(multi()&&!isPl(c))return;if(net){if(!winner)winT=winT||1.2;else if(c.human>=0)finMsg(c);return}if(!winner)declare(c);if(c.human>=0)finMsg(c)}
+function onFin(c){if(multi()&&!isPl(c))return;if(net){if(!winner)winT=winT||6;else if(c.human>=0)finMsg(c);return}if(!winner)declare(c);if(c.human>=0)finMsg(c)}
 let winT=0,rowT=0;
 function declare(c){winner=c;drone.force=c.cf.tag;for(const p of c.cf.o)tally[p]++;store.set('tally',tally);snd.win();snd.speak(c.cf.o=='ab'?`والله فازوا ${A} و${B} العبد العزيز الفرج!`:`والله فاز ${FULL[c.cf.o]}!`)}
 function finMsg(c){msg(c,c===winner?WON[c.cf.o]:`${SHORT[c.cf.o]} وصل المركز ${ar(c.pos||order.indexOf(c)+1)}`,9)}
 function showRows(){order=[...cars].sort((a,b)=>(a.fin&&b.fin)?a.fin-b.fin:a.fin?-1:b.fin?1:b.prog-a.prog);const h=order.map((c,i)=>`<li class="${c.human>=0?'me':''}"><span class="d">${ar(i+1)}</span><i style="background:${c.cf.c}"></i><span>${c.cf.n}<small>${FULL[c.cf.o]}${c.peer&&c.human<0?' · الجهاز الثاني':''}</small></span><time>${ft(c.fin||time+(LAPS*LEN-c.prog)/62)}</time></li>`).join('');if($('rows')._h!==h)$('rows').innerHTML=$('rows')._h=h}
-function results(){state='done';todEnd=tod;snd.music(true);humans.forEach((_,i)=>snd.engine(i,0,0,0,0));$('hud').hidden=true;$('res').hidden=false;document.body.classList.remove('two','stack');
+function results(){if(!winner)declare(cars.filter(c=>c.fin&&isPl(c)).sort((a,b)=>a.fin-b.fin)[0]);state='done';todEnd=tod;snd.music(true);humans.forEach((_,i)=>snd.engine(i,0,0,0,0));$('hud').hidden=true;$('res').hidden=false;document.body.classList.remove('two','stack');
  const w=winner,h0=humans[0];$('wh').textContent=WON[w.cf.o];
  $('wp').textContent=w.human>=0?`ما شاء الله، ${FULL[w.cf.o]} بطل السباق بسيارة ${w.cf.n}`:`${w.cf.n} أول، و${h0.cf.n} وصلت المركز ${ar(h0.pos)}`;const pl=cars.filter(isPl);if(pl.length>1){const[x,y]=[...pl].sort((a,b)=>(a.fin||1e9)-(b.fin||1e9)||a.pos-b.pos);$('wp').textContent=`${x.cf.n} سبقت ${y.cf.n}`}
  showRows();
@@ -648,7 +648,7 @@ function menuUI(){$('start').classList.remove('alt');const c=CARS[pick[slot]];$(
  $('tally').hidden=!(tally.a+tally.b);$('tally').innerHTML=`<span>انتصارات أحمد<b>${ar(tally.a)}</b></span><span>انتصارات عبد الله<b>${ar(tally.b)}</b></span>`;
  const t=document.body.classList.contains('touch');$('keys').textContent=t?'السيارة تمشي بنفسها. وجّهها بالأسهم، واضغط «درفت» مع اللفة.':mode!==2?'الأسهم للقيادة، مسافة للفزعة، والفرامل مع اللفة تسوي درفت':'الأول: WASD ومسافة. الثاني: الأسهم وEnter.'}
 const chg=d=>{let k=pick[slot];do k=(k+d+6)%6;while((mode==2&&k===pick[1-slot])||(mode==3&&k!==pick[0]&&others().some(p=>p.presence.g.car===k)));pick[slot]=k;store.set('pick',pick);if(mode==3)netPub();menuUI()};
-function toMenu(){if(net){net=null;NET.room?.presence({r:null,go:null}).catch(()=>{})}LAPS=3;NET.rdy=false;if(NET.lost){webOut();NET.err='انقطع الاتصال بالغرفة. سوّ غرفة جديدة.'}state='menu';paused=popen=false;slot=0;tod=0;lastEnv=-9;setTime(0);drone.force=null;views=[mkView(cars[pick[0]])];for(const x of['hud','res','pause'])$(x).hidden=true;$('menu').hidden=false;document.body.classList.remove('two','stack');[0,1].forEach(i=>snd.engine(i,0,0,0,0));snd.music(true);if(mode==3)netOn();menuUI();layout()}
+function toMenu(){if(net){net=null;NET.room?.presence({r:null,go:null}).catch(()=>{})}LAPS=3;NET.rdy=false;state='menu';paused=popen=false;slot=0;tod=0;lastEnv=-9;setTime(0);drone.force=null;views=[mkView(cars[pick[0]])];for(const x of['hud','res','pause'])$(x).hidden=true;$('menu').hidden=false;document.body.classList.remove('two','stack');[0,1].forEach(i=>snd.engine(i,0,0,0,0));snd.music(true);if(mode==3)netOn();menuUI();layout()}
 function start(G){G=G?.seats?G:null;snd.init();snd.music(true);if(mode==2&&pick[0]===pick[1])pick[1]=(pick[0]+1)%6;const ps=G?G.seats.map(q=>cars[q[1]]):0,hs=G?[cars[G.seats.find(q=>q[0]===NET.me)[1]]]:pick.slice(0,mode).map(k=>cars[k]),rest=G?G.grid.map(k=>cars[k]):cars.filter(c=>!hs.includes(c)).sort(()=>random()-.5);
  net=G;winT=0;LAPS=G?.laps||3;if(G){NET.t0=0;NET.from=performance.now();NET.last={};NET.fzs={};NET.gone=new Set;diff=G.diff}
  [...rest,...(G?ps:hs)].forEach((c,i)=>{reset(c,i);c.net=null;c.own=true;c.peer=G?.seats.find(q=>q[1]===c.k)?.[0]||null;c.top=c.cf.top;c.edge=.02*(rest.length-1-i)-.045-(c.cf.o=='ab'?.012:0);c.G.visible=true});hs.forEach((c,i)=>c.human=i);humans=hs;order=[...cars];winner=null;drone.force=null;time=0;resT=0;cd=3.6;cdN=4;idT=10;sayT=0;tod=0;todEnd=2;skM.count=ski=0;PT.forEach(p=>p.l=0);lastEnv=-9;setTime(0);state='count';paused=popen=false;
@@ -675,32 +675,46 @@ function plr(){if(!NET.room)return[];return NET.room.peers().filter(p=>{const g=
 function others(){return plr().filter(p=>p.peer!==NET.me)}
 async function netOn(){NET.on=true;NET.fail=false;menuUI();if(!NET.room&&WEB)return;if(!NET.room){if(NET.wait)return;NET.wait=true;let q=null;try{q=await window.claude?.use?.('room')}catch{}NET.wait=false;if(!q){NET.fail=true;menuUI();return}
   NET.room=q;const er=()=>{NET.fail=true;NET.room=null;menuUI()};q.onPeers(netPeers,er);q.onConnection(()=>menuUI())}if(NET.on)netPub();menuUI()}
-// خارج Claude: اتصال مباشر بين الأجهزة (WebRTC عن طريق PeerJS). صاحب الغرفة يستقبل حالة كل جهاز ويوزعها على الباقين.
-const WEB=!window.claude?.use,PRE='alfaraj-race-';
-async function webRoom(code,link){const host=!code;NET.hold=false;NET.fail=false;NET.err='';NET.wait=true;menuUI();const end=t=>{NET.wait=false;NET.err=t;webOut();menuUI()};
- try{if(!window.Peer)await new Promise((ok,no)=>{const e=document.createElement('script');e.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';e.onload=ok;e.onerror=no;document.head.append(e)})}catch{return end('ما قدرنا نتصل. تأكد من الإنترنت وجرّب مرة ثانية.')}
- let me,my={},open=false,dirty=true,beat=0,seq=0,snap=[],up=null,dead=false,L=[],C=[];const all=new Map(),con=new Map(); // all: peer → {p,q,t}
- if(host)code=String(1000+floor(random()*9000));const pr=host?new Peer(PRE+code,window.__peerOpts):new Peer(window.__peerOpts);NET.pr=pr;
+/* خارج Claude: كل غرفة لها طريقين يشتغلون مع بعض، ونأخذ أول رسالة توصل:
+   ١) وسيط MQTT عبر WebSocket: يشتغل من أي شبكة. ٢) WebRTC مباشر (PeerJS): أسرع، بس بعض الشبكات تمنعه.
+   كل رسالة حالة كاملة برقم متزايد q، فالتكرار والضياع ما يضرّون. */
+const WEB=!window.claude?.use,PRE='rg7k2-race-',MQ=window.__mq||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://mqtt.eclipseprojects.io:443/mqtt'];
+function mqtt(url,base,onMsg,onUp){let ws,ok=false,dead=false,tries=0,seen=0,buf=new Uint8Array(0),tm=0;const E=new TextEncoder,D=new TextDecoder,str=t=>{const b=E.encode(t);return[b.length>>8,b.length&255,...b]};
+ const pkt=(t,b)=>{const l=[];let n=b.length;do{let x=n%128;n=n>>7;if(n)x|=128;l.push(x)}while(n);const o=new Uint8Array(1+l.length+b.length);o[0]=t;o.set(l,1);o.set(b,1+l.length);return o},tx=p=>{if(ws?.readyState===1)ws.send(p)};
+ const go=()=>{if(dead)return;ok=false;buf=new Uint8Array(0);seen=performance.now();let w;try{w=ws=new WebSocket(url,'mqtt')}catch{return}w.binaryType='arraybuffer';
+  w.onopen=()=>tx(pkt(16,[...str('MQTT'),4,2,0,40,...str('fr'+random().toString(36).slice(2,14))]));
+  w.onclose=()=>{if(w!==ws||dead)return;ok=false;clearTimeout(tm);tm=setTimeout(go,min(8000,800*2**tries++))};
+  w.onmessage=e=>{if(w!==ws)return;seen=performance.now();const a=new Uint8Array(e.data),m=new Uint8Array(buf.length+a.length);m.set(buf);m.set(a,buf.length);let p=0;
+   while(p+1<m.length){let n=0,q=p+1,sh=0,b;do{if(q>=m.length)break;b=m[q++];n+=(b&127)<<sh;sh+=7}while(b&128&&sh<28);if((b&128)||q+n>m.length)break;const t=m[p]>>4,d=m.subarray(q,q+n);p=q+n;
+    if(t===2){if(d[1]===0)tx(pkt(130,[0,1,...str(base+'/+'),0]));else w.close()}else if(t===9){ok=true;tries=0;onUp()}else if(t===3){const k=(d[0]<<8)|d[1];if(n<65536)try{onMsg(JSON.parse(D.decode(d.subarray(2+k))))}catch{}}}buf=m.slice(p)}};
+ const iv=setInterval(()=>{if(ok)tx(pkt(192,[]));},20000);go();
+ // نسمع صدى رسائلنا، فالسكوت الطويل معناه إن الاتصال مات (مثلاً بعد نوم الصفحة)
+ return{get ok(){return ok},pub(k,o){if(ok&&ws.bufferedAmount<65536)tx(pkt(48,[...str(base+'/'+k),...E.encode(o)]))},check(){if(!dead&&performance.now()-seen>7000){const w=ws;ws=null;clearTimeout(tm);try{w?.close()}catch{}go()}},end(){dead=true;clearInterval(iv);clearTimeout(tm);try{ws?.close()}catch{}}}}
+function webRoom(code,link){const host=!code,gid=random().toString(36).slice(2,12),me=(host?'a-':'b-')+PRE+gid;if(host)code=String(1000+floor(random()*9000));
+ NET.fail=NET.hold=false;NET.err='';NET.wait=true;let my={},joined=false,dirty=true,beat=0,mb=0,seq=0,snap=[],pr=null,up=null,rtcUp=false,dead=false,t0=performance.now(),L=[],C=[];const all=new Map(),con=new Map(),now=()=>performance.now();
+ const end=t=>{webOut();NET.err=t;menuUI()},isH=k=>k.startsWith('a-'),hasHost=()=>host||[...all.keys()].some(isH);
  const mk=()=>{snap=Object.freeze([{peer:me,sameTab:true,isMe:true,kind:'viewer',presence:my},...[...all].map(([k,v])=>({peer:k,sameTab:false,isMe:false,kind:'viewer',presence:v.p}))])},fire=()=>{mk();L.forEach(f=>f())};
- const put=(k,p,q)=>{if(k===me||!p||typeof p!='object'||Array.isArray(p)||!(q>(all.get(k)?.q??-1)))return false;const j=JSON.stringify(p);if(j.length>4096)return false;const o=all.get(k);all.set(k,{p,q,j,t:performance.now()});return o?.j!==j};
- const tx=(c,m)=>{try{if(c?.open&&(c.dataChannel?.bufferedAmount||0)<65536)c.send(m)}catch{}};
- const tick=setInterval(()=>{if(!open)return;const t=performance.now();let ch=false;for(const[k,v]of all)if(t-v.t>6000){all.delete(k);ch=true}if(ch)fire();if(!host&&t-rx>6000){lost();return}
-  if(!dirty&&t-beat<500)return;dirty=false;beat=t;seq++;if(host){const a=[[me,my,seq],...[...all].map(([k,v])=>[k,v.p,v.q])];con.forEach(c=>tx(c,{a}))}else tx(up,{p:my,q:seq})},33);
- const room={code,presence:async p=>{my={...my,...p};for(const k in my)if(my[k]===null)delete my[k];dirty=true;mk()},peers:()=>snap,connected:()=>open,onPeers:f=>{L.push(f);setTimeout(f,0)},onConnection:f=>{C.push(f);setTimeout(f,0)},leave(){dead=true;clearInterval(tick);pr.destroy()}};
- const ready=()=>{if(dead||open)return;open=dirty=true;NET.wait=NET.hold=NET.lost=false;NET.me=me;if(NET.room===room){fire();C.forEach(f=>f());return}NET.room=room;mk();room.onPeers(netPeers);room.onConnection(()=>menuUI());netPub();menuUI()};
- // الضيف: يتصل، وإذا نامت صفحة صاحب الغرفة (راح يرسل الرابط مثلاً) يعيد المحاولة لين يرجع
- let rx=0,rd=0,dl=performance.now()+(link?150000:12000);const TX='ما قدرنا ندخل الغرفة. تأكد من الرقم، أو خلّوا الجهازين على نفس الواي فاي.';
- const again=()=>{if(dead||open)return;clearTimeout(rd);if(performance.now()>dl){if(net)NET.lost=true;else end(TX);return}if(link||NET.room===room){NET.hold=true;menuUI()}rd=setTimeout(dial,2500)};
- const lost=()=>{if(dead||!open)return;open=false;all.clear();dl=performance.now()+150000;fire();again()};
- const dial=()=>{if(dead||open)return;try{up?.close()}catch{}const c=up=pr.connect(PRE+code,{reliable:false,serialization:'json'});clearTimeout(rd);rd=setTimeout(()=>{if(up===c&&!open)again()},9000);if(!c)return;
-  c.on('open',()=>{if(up!==c)return;clearTimeout(rd);rx=performance.now();ready()});c.on('close',()=>{if(up===c)lost()});
-  c.on('data',m=>{if(up!==c||!Array.isArray(m?.a))return;rx=performance.now();let ch=false;const ks=[];for(const e of m.a.slice(0,6))if(Array.isArray(e)&&typeof e[0]=='string'){ks.push(e[0]);ch=put(e[0],e[1],e[2])||ch}for(const k of all.keys())if(!ks.includes(k)){all.delete(k);ch=true}for(const v of all.values())v.t=rx;if(ch)fire()})};
- const late=setTimeout(()=>{if(!me&&!dead)end('ما قدرنا نتصل. تأكد من الإنترنت وجرّب مرة ثانية.')},15000);
- pr.on('open',id=>{if(dead)return;clearTimeout(late);if(me)return;me=host?'a-host':'b-'+id;host?ready():dial()});
- if(host)pr.on('connection',c=>{const k='b-'+c.peer;if(con.size>=5){c.on('open',()=>c.close());return}con.set(k,c);c.on('open',()=>dirty=true);c.on('data',m=>{if(con.get(k)===c&&put(k,m?.p,m?.q)){dirty=true;fire()}});const bye=()=>{if(con.get(k)===c){con.delete(k);all.delete(k);dirty=true;fire()}};c.on('close',bye);c.on('error',bye)});
- pr.on('disconnected',()=>{if(!dead&&!pr.destroyed)setTimeout(wake,1500)});const wake=()=>{try{if(!dead&&pr.disconnected&&!pr.destroyed)pr.reconnect()}catch{}};document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake()});
- pr.on('error',e=>{if(dead||open)return;if(!host&&me&&(link||NET.room===room)){again();return}clearTimeout(late);clearTimeout(rd);if(e.type=='unavailable-id'&&host){room.leave();webRoom();return}end(e.type=='peer-unavailable'?'ما لقينا غرفة بهذا الرقم. تأكد منه.':'ما قدرنا نتصل. تأكد من الإنترنت وجرّب مرة ثانية.')})}
-function webOut(){NET.lost=false;const q=NET.room;NET.room=null;NET.me=null;NET.rdy=false;clearTimeout(NET.tm);NET.tm=0;try{q?q.leave():NET.pr?.destroy()}catch{}}
+ const put=(k,p,q)=>{if(typeof k!='string'||k.length>60||!/^[ab]-/.test(k)||k===me||!p||typeof p!='object'||Array.isArray(p)||!Number.isFinite(q)||!(q>(all.get(k)?.q??-1))||(!all.has(k)&&all.size>=5))return false;const j=JSON.stringify(p);if(j.length>4096)return false;const o=all.get(k);all.set(k,{p,q,j,t:now()});return o?.j!==j};
+ const take=m=>{if(dead||!m||typeof m!='object')return;let ch=false;if(Array.isArray(m.a)){for(const e of m.a.slice(0,6))if(Array.isArray(e))ch=put(e[0],e[1],e[2])||ch}else ch=put(m.k,m.p,m.q);if(ch)dirty=dirty||host;if(!joined&&!host&&hasHost())ready();if(ch)fire()};
+ const rtx=(c,m)=>{try{if(c?.open&&(c.dataChannel?.bufferedAmount||0)<65536)c.send(m)}catch{}};
+ const ready=()=>{if(dead||joined)return;joined=dirty=true;NET.wait=NET.hold=false;NET.me=me;NET.room=room;mk();L.push(netPeers);C.push(menuUI);setTimeout(fire,0);netPub();menuUI()};
+ const mqs=MQ.map(u=>mqtt(u,PRE+code,take,()=>{dirty=true;mb=0;C.forEach(f=>f())}));
+ const tick=setInterval(()=>{const t=now();let ch=false;for(const[k,v]of all)if(t-v.t>6000){all.delete(k);ch=true}if(ch)fire();
+  if(!joined){if(host){if(rtcUp||(t-t0>3500&&mqs.some(m=>m.ok)))ready();else if(t-t0>15000)end('ما قدرنا نسوي غرفة. تأكد من الإنترنت وجرّب مرة ثانية.')}
+   else if(!link&&t-t0>14000)end(mqs.some(m=>m.ok)||rtcUp?'ما لقينا غرفة بهذا الرقم. تأكد منه، وخلّ صاحب الغرفة فاتح اللعبة.':'ما قدرنا نتصل. تأكد من الإنترنت وجرّب مرة ثانية.');else if(link&&!NET.hold&&t-t0>4000){NET.hold=true;menuUI()}}
+  if(!joined||(!dirty&&t-beat<500))return;dirty=false;beat=t;seq++;const m=host?{a:[[me,my,seq],...[...all].map(([k,v])=>[k,v.p,v.q])]}:{k:me,p:my,q:seq};
+  if(host)con.forEach(c=>rtx(c,m));else rtx(up,m);
+  const direct=host?[...all.keys()].every(k=>con.get(k)?.open):!!up?.open;if(t-mb>=(direct?900:85)){mb=t;const o=JSON.stringify(m);mqs.forEach(q=>q.pub(me,o))}else if(!direct)dirty=true},33);
+ const room={code,host,hasHost,direct:()=>host?[...con.values()].some(c=>c.open):!!up?.open,presence:async p=>{my={...my,...p};for(const k in my)if(my[k]===null)delete my[k];dirty=true;mk()},peers:()=>snap,connected:()=>rtcUp||mqs.some(m=>m.ok),
+  leave(){dead=true;clearInterval(tick);clearInterval(slow);document.removeEventListener('visibilitychange',wake);mqs.forEach(m=>m.end());try{pr?.destroy()}catch{}}};NET.pend=room;menuUI();
+ // الطريق المباشر: صاحب الغرفة يستقبل، والضيف يتصل ويعيد المحاولة بهدوء
+ const dial=()=>{if(host||dead||!pr||pr.destroyed||pr.disconnected||up?.open)return;try{up?.close()}catch{}const c=up=pr.connect(PRE+code,{reliable:false,serialization:'json'});c?.on('data',m=>{if(up===c)take(m)});c?.on('open',()=>dirty=true)};
+ const wake=()=>{if(dead||document.hidden)return;mqs.forEach(m=>m.check());try{if(pr?.disconnected&&!pr.destroyed)pr.reconnect()}catch{}dirty=true};
+ const slow=setInterval(()=>{wake();dial()},6000);document.addEventListener('visibilitychange',wake);
+ const rtc=()=>{if(dead)return;try{pr=new Peer(PRE+(host?code:gid),window.__peerOpts)}catch{return}pr.on('open',()=>{rtcUp=true;dial()});pr.on('disconnected',()=>rtcUp=false);pr.on('error',e=>{if(e.type=='unavailable-id'&&host&&!joined&&!dead){room.leave();webRoom()}});
+  if(host)pr.on('connection',c=>{const k='b-'+c.peer;con.set(k,c);c.on('open',()=>dirty=true);c.on('data',m=>{if(con.get(k)===c&&m?.k===k)take(m)});const bye=()=>{if(con.get(k)===c)con.delete(k)};c.on('close',bye);c.on('error',bye)})};
+ if(window.Peer)rtc();else{const e=document.createElement('script');e.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';e.onload=rtc;document.head.append(e)}}
+function webOut(){const q=NET.room||NET.pend;NET.room=NET.pend=null;NET.wait=NET.hold=false;NET.me=null;NET.rdy=false;clearTimeout(NET.tm);NET.tm=0;try{q?.leave()}catch{}}
 function netOff(){NET.on=false;netPub()}
 function netPub(){NET.room?.presence({g:{on:NET.on?1:0,car:pick[0],rdy:NET.rdy?1:0,st:net?'race':'lobby',rid:net?.id||''}}).catch(()=>{})}
 function netPeers(){NET.me=NET.room?.peers().find(p=>p.sameTab)?.peer||NET.me;if(net){netRecv();return}if(state!='menu'||mode!=3||!NET.me)return;
@@ -709,21 +723,23 @@ function netPeers(){NET.me=NET.room?.peers().find(p=>p.sameTab)?.peer||NET.me;if
 const goOK=G=>{if(!G||typeof G.id!='string'||!Array.isArray(G.seats)||!Array.isArray(G.grid))return false;const a=[...G.grid,...G.seats.map(q=>q?.[1])];return a.length===6&&[0,1,2,3,4,5].every(k=>a.includes(k))&&[0,1,2].includes(G.diff)&&[1,2,3].includes(G.laps)};
 function netCheck(){const ok=()=>{const p=plr();return state=='menu'&&mode==3&&p.length>1&&p[0].peer===NET.me&&p.every(q=>q.presence.g.rdy===1&&q.presence.g.st==='lobby')};
  if(!ok()){clearTimeout(NET.tm);NET.tm=0}else if(!NET.tm)NET.tm=setTimeout(()=>{NET.tm=0;if(!ok())return;const used=[],seats=plr().slice(0,6).map(p=>{let k=p.presence.g.car;while(used.includes(k))k=(k+1)%6;used.push(k);return[p.peer,k]}),G={id:NET.me+'-'+Date.now(),seats,grid:[0,1,2,3,4,5].filter(k=>!used.includes(k)).sort(()=>random()-.5),diff,laps:testLaps};NET.seen.add(G.id);NET.room.presence({go:G}).catch(()=>{});start(G)},700)}
+// الفائز ينعلن لما نتأكد إن كل لاعب متصل إما خلّص أو ساعته عدّت أفضل وقت، فيتفق الجهازين دايم
+function netSettled(){const b=min(...cars.filter(c=>c.peer&&c.fin).map(c=>c.fin));return cars.every(c=>!c.peer||c.fin||(c.own?time:(NET.last[c.peer]?.tm??0))>b+.3)}
 function netAlive(id){if(id===NET.me)return true;const t=performance.now(),g=NET.room?.peers().find(p=>p.peer===id)?.presence.g;if(t-NET.from<6000)return!!NET.room;return!!g&&g.rid===net.id&&t-(NET.last[id]?.t||0)<4000}
 function netOwn(){const al=net.seats.map(q=>q[0]).filter(netAlive).sort(),host=al[0];for(const c of cars){const w=c.peer&&al.includes(c.peer)?c.peer:host;c.owner=w;c.own=w===NET.me;
   if(c.peer&&c.peer!==NET.me){const off=w!==c.peer;if(off&&!NET.gone.has(c.k)){NET.gone.add(c.k);if(!c.fin&&state=='race')msg(humans[0],`انقطع ${SHORT[c.cf.o]}، والكمبيوتر يكمل عنه`,7)}else if(!off)NET.gone.delete(c.k)}}}
 function netRecv(){if(!net)return;const me=humans[0];for(const p of NET.room?.peers()||[]){if(p.peer===NET.me||!net.seats.some(q=>q[0]===p.peer))continue;const q=p.presence.r;if(!q||q.id!==net.id||q.n===NET.last[p.peer]?.n||!Array.isArray(q.c))continue;
-  const at=performance.now();NET.last[p.peer]={n:q.n,t:at};
+  const at=performance.now();NET.last[p.peer]={n:q.n,t:at,tm:Number.isFinite(q.t)?q.t:0};
   for(const a of q.c){if(!Array.isArray(a)||a.length!==10||!a.every(Number.isFinite))continue;const c=cars[a[0]];if(!c||c.human>=0||(c.peer?c.peer!==p.peer&&c.owner!==p.peer:c.owner!==p.peer))continue;c.net={x:a[1],z:a[2],h:a[3],va:a[4],v:cl(a[5],-10,130),st:cl(a[6],-1,1),prog:a[7],fl:a[8]|0,fin:a[9],at}}
   const o=NET.fzs[p.peer];if(o!=null&&q.f>o){const b=cars.find(c=>c.peer===p.peer);if(b&&me&&hypot(b.x-me.x,b.z-me.z)<45){me.kick=max(me.kick,.8);msg(me,'فزعة الأخوان!',3);snd.whoosh()}}NET.fzs[p.peer]=q.f|0}}
-function netSend(dt){if((NET.t-=dt)>0||!NET.room)return;NET.t=.045;const f=(x,d)=>+x.toFixed(d);NET.room.presence({r:{id:net.id,n:++NET.n,f:NET.fz,c:cars.filter(c=>c.own).map(c=>[c.k,f(c.x,2),f(c.z,2),f(c.h%(2*PI),3),f(c.va%(2*PI),3),f(c.v,2),f(c.steer,2),f(c.prog,2),(c.bOn?1:0)|(c.kick>0?2:0)|(c.gold>0?4:0)|(c.drift?8:0),f(c.fin,2)])}}).catch(()=>{})}
+function netSend(dt){if((NET.t-=dt)>0||!NET.room)return;NET.t=.045;const f=(x,d)=>+x.toFixed(d);NET.room.presence({r:{id:net.id,n:++NET.n,t:f(time,2),f:NET.fz,c:cars.filter(c=>c.own).map(c=>[c.k,f(c.x,2),f(c.z,2),f(c.h%(2*PI),3),f(c.va%(2*PI),3),f(c.v,2),f(c.steer,2),f(c.prog,2),(c.bOn?1:0)|(c.kick>0?2:0)|(c.gold>0?4:0)|(c.drift?8:0),f(c.fin,2)])}}).catch(()=>{})}
 function netUI(){const b=$('net'),on=mode==3,q=on?plr():[],W=on&&WEB,S=$('start');b.hidden=!on||(W&&!NET.room&&!NET.wait&&!NET.err);$('room').hidden=!W||!!NET.room||NET.wait;$('inv').hidden=!W||!(NET.room||NET.wait);$('send').hidden=!NET.room;S.hidden=W&&!NET.room;$('diff').hidden=W&&!NET.room;$('keys').hidden=W;document.querySelector('.st').hidden=W&&!!NET.room;S.textContent='يلا نسابق';if(!on)return;const say=t=>{const p=document.createElement('p');p.textContent=t;b.append(p)};b.textContent='';S.textContent=NET.rdy?'جاهز! ننتظر الثاني':'أنا جاهز';S.classList.toggle('alt',NET.rdy);
  if(W&&!NET.room){say(NET.wait?(NET.hold?'ننتظر صاحب الغرفة يرجع للعبة…':'نتصل…'):NET.err);return}
  if(W){const c=document.createElement('p');c.className='code';c.textContent=ar(NET.room.code);b.append(c)}
  if(NET.fail){say('ما قدرنا نتصل. افتح اللعبة من رابطها وأنت مسجّل دخول في Claude، بنفس الحساب أو بحساب مدعو للصفحة.');return}
- if(!NET.room||!NET.room.connected()||!NET.me){say(NET.hold?'ننتظر صاحب الغرفة يرجع للعبة…':'نتصل…');return}
+ if(!NET.room||!NET.room.connected()||!NET.me){say('نتصل…');return}
  for(const p of q){const d=document.createElement('div'),a=document.createElement('b'),e=document.createElement('span'),g=p.presence.g;a.textContent=(p.peer===NET.me?'أنت: ':'الجهاز الثاني: ')+CARS[g.car].n;e.textContent=g.st==='race'?'في السباق':g.rdy===1?'جاهز':'يختار';if(g.rdy===1)e.className='ok';d.append(a,e);b.append(d)}
- if(q.length<2)say(W?'هذا رقم غرفتك. أرسل الرابط للثاني، أو خلّه يفتح اللعبة ويكتب الرقم.':'افتح اللعبة من الجهاز الثاني واختر «من جهازين».');else if(!NET.rdy)say('إذا ضغط الكل «أنا جاهز» ينطلق السباق.')}
+ if(q.length<2)say(W&&!NET.room.host&&!NET.room.hasHost()?'ننتظر صاحب الغرفة يرجع للعبة…':W?'هذا رقم غرفتك. أرسل الرابط للثاني، أو خلّه يفتح اللعبة ويكتب الرقم.':'افتح اللعبة من الجهاز الثاني واختر «من جهازين».');else if(!NET.rdy)say('إذا ضغط الكل «أنا جاهز» ينطلق السباق.')}
 
 /* ───────── الحلقة ───────── */
 let last=0,ema=16,slow=0;
